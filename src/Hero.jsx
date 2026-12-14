@@ -20,7 +20,7 @@ export function notice(r) {
   }
 }
 
-export default function Hero({ effective, rules, setControl, over, setOver }) {
+export default function Hero({ effective, rules, setControl, over, setOver, touched }) {
   const reduced = useReducedMotion();
   const [playing, setPlaying] = useState(!reduced);
   const [beat, setBeat] = useState(0);
@@ -44,7 +44,14 @@ export default function Hero({ effective, rules, setControl, over, setOver }) {
     return () => clearTimeout(t);
   }, [playing, step, beat]);
 
-  useEffect(() => { if (reduced) { setPlaying(false); setDone(HERO.length); setStep('rest'); } }, [reduced]);
+  // Stop the loop and show every outcome: under reduced motion, on Pause, and the moment the visitor
+  // changes a rule, so the picture they're changing doesn't reset under them.
+  const freeze = () => { setPlaying(false); setDone(HERO.length); setStep('rest'); };
+  const restart = () => { setBeat(0); setDone(0); setDecided({}); setStep('shop'); setPlaying(true); };
+  useEffect(() => { if (reduced) freeze(); }, [reduced]);
+  const firstTouch = useRef(touched);
+  useEffect(() => { if (touched !== firstTouch.current) freeze(); }, [touched]);
+  const decide = (i, how) => { setPlaying(false); setDecided((d) => ({ ...d, [i]: how })); };
 
   // Where the moving card sits: measured from the stations so it works at any width.
   const scene = useRef(null);
@@ -79,20 +86,22 @@ export default function Hero({ effective, rules, setControl, over, setOver }) {
   const ownerItems = shown.map((r, i) => ({ ...r, i })).filter((r) => r.outcome !== 'through');
   const customerItems = shown.map((r, i) => ({ ...r, i })).filter((r) => r.outcome === 'through' || decided[r.i] === 'approved');
   const sum = summarize(shown.map((r, i) => (decided[i] === 'approved' ? { ...r, outcome: 'approved' } : r)));
-  const unchecked = useCountUp(sum.unchecked, reduced);
+  const asked = shown.filter((r) => r.outcome === 'ask').length;
+  const wrong = useCountUp(sum.wrongCharged, reduced);
 
   return (
     <section className="hero" aria-labelledby="headline">
       <div className="hero-head">
-        <h1 id="headline">On Stripe, agents ask before cancelling a plan, not starting one.</h1>
+        <h1 id="headline">Stripe's agent-key defaults cover cancelling a plan, not starting one.</h1>
         <p className="source">
-          Stripe's default rules for agent API keys ·{' '}
+          Default approval rules for agent API keys ·{' '}
           <a href={DOCS.defaults} target="_blank" rel="noreferrer">docs, {DOCS.checked}</a>
         </p>
       </div>
 
       <div className="scene" ref={scene}>
         <Sky />
+        <span className="fiction">Made-up shop</span>
         <div className="station st-shop">
           <span className="tag">The shop</span>
           <div ref={anchors.shop} data-ay="0.14" className="art-wrap"><ShopArt /></div>
@@ -113,10 +122,11 @@ export default function Hero({ effective, rules, setControl, over, setOver }) {
               {ownerItems.slice(-2).map((r) => (
                 <div key={r.i} className={`note ${r.outcome}`}>
                   <b>{r.outcome === 'blocked' ? 'Blocked' : 'Approve?'}</b> {r.does}
+                  {r.outcome === 'ask' && <span className="reason">Agent's reason: {r.who} said "{r.says}"</span>}
                   {r.outcome === 'ask' && !decided[r.i] && (
                     <span className="mini-btns">
-                      <button type="button" onClick={() => setDecided((d) => ({ ...d, [r.i]: 'approved' }))}>Approve</button>
-                      <button type="button" onClick={() => setDecided((d) => ({ ...d, [r.i]: 'denied' }))}>Deny</button>
+                      <button type="button" onClick={() => decide(r.i, 'approved')}>Approve</button>
+                      <button type="button" onClick={() => decide(r.i, 'denied')}>Deny</button>
                     </span>
                   )}
                   {decided[r.i] && <em className="decided">{decided[r.i] === 'approved' ? 'You approved' : 'You denied. Nothing changed.'}</em>}
@@ -163,20 +173,20 @@ export default function Hero({ effective, rules, setControl, over, setOver }) {
       <div className="hero-foot">
         <div className="meter" aria-live="polite">
           <div>
-            <span className="meter-num">{money(Math.round(unchecked))}</span>
-            <span className="meter-label">charged, no one looked</span>
+            <span className="meter-num">{money(Math.round(wrong))}</span>
+            <span className="meter-label">charged by mistake</span>
           </div>
           <div>
-            <span className="meter-num violet">{sum.buzzes}</span>
+            <span className="meter-num violet">{asked}</span>
             <span className="meter-label">asked the owner</span>
           </div>
-          <button type="button" className="ghost" onClick={() => setPlaying((v) => !v)} aria-pressed={!playing}>
-            {playing ? 'Pause' : 'Play'}
+          <button type="button" className="ghost" onClick={() => (playing ? freeze() : restart())} aria-pressed={!playing}>
+            {playing ? 'Pause' : 'Replay'}
           </button>
         </div>
         <Switches rules={rules} setControl={setControl} over={over} setOver={setOver} />
       </div>
-      <p className="tiny caveat">Made-up shop. Stripe's real default rules.</p>
+      <p className="tiny caveat">Made-up shop. Assumes saved cards and payments that succeed. Stripe's real default rules.</p>
     </section>
   );
 }

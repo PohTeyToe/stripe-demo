@@ -17,16 +17,18 @@ const PATTERNS = [
   ['charge', /\b(charge|bill|take payment|collect|invoice)\b/],
 ];
 
-const STOP = new Set(['Refund', 'Cancel', 'Charge', 'Start', 'Sign', 'Bill', 'Give', 'Pay', 'Send', 'Add', 'Please', 'The', 'Our', 'My', 'Stripe', 'Convert', 'Invite', 'Transfer', 'Subscribe', 'Upgrade', 'Stop', 'End', 'Collect', 'Take', 'Move', 'Turn', 'Delete', 'Remove', 'I', 'Can', 'Could', 'Two', 'Birds', 'Coffee', 'USD', 'CAD', 'EUR', 'GBP']);
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const STOP = new Set([...MONTHS, 'Refund', 'Cancel', 'Charge', 'Start', 'Sign', 'Bill', 'Give', 'Pay', 'Send', 'Add', 'Please', 'The', 'Our', 'My', 'Stripe', 'Convert', 'Invite', 'Transfer', 'Subscribe', 'Upgrade', 'Stop', 'End', 'Collect', 'Take', 'Move', 'Turn', 'Delete', 'Remove', 'I', 'Can', 'Could', 'Two', 'Birds', 'Coffee', 'USD', 'CAD', 'EUR', 'GBP']);
 
 export function parseInstruction(text) {
   const raw = (text || '').trim();
   if (!raw) return null;
   const t = raw.toLowerCase();
-  const hit = PATTERNS.find(([, re]) => re.test(t));
-  const amountMatch = raw.match(/\$\s?(\d{1,6}(?:[.,]\d{1,2})?)|(\d{1,6}(?:\.\d{1,2})?)\s?(?:dollars|bucks|usd|cad)\b/i);
-  const amount = amountMatch ? Number((amountMatch[1] || amountMatch[2]).replace(',', '.')) : undefined;
+  const hit = /\bpause\b/.test(t) ? null : PATTERNS.find(([, re]) => re.test(t));
+  const NUM = '(\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d+(?:\\.\\d{1,2})?)';
+  const amountMatch = raw.match(new RegExp(`\\$\\s?${NUM}|${NUM}\\s?(?:dollars|bucks|usd|cad)\\b`, 'i'));
+  const amount = amountMatch ? Number((amountMatch[1] || amountMatch[2]).replace(/,/g, '')) : undefined;
   const name = raw.match(/\b[A-Z][a-z]{1,15}\b/g)?.find((w) => !STOP.has(w));
-  if (!hit) return { kind: null, amount, name, text: raw };
+  if (!hit) return { kind: null, amount, name, text: raw, pause: /\bpause\b/.test(t) };
   return { kind: hit[0], amount, name, text: raw };
 }

@@ -14,8 +14,9 @@ export const DOCS = {
 // cancel in one bullet; they are two separate choices here because the default rule covers
 // only cancel. `agentOnly` = the docs' "Actions only supported for agent-tagged API keys".
 // `byDefault` = the docs' "Default rules for agent-tagged API keys".
-// `people` = a Dashboard action; the docs don't show an agent key doing it, so the page doesn't either.
-// `mcp` = reachable through Stripe MCP's stripe_api_write (docs.stripe.com/mcp, supported methods).
+// `notSimulated` = on Stripe's list, but this page doesn't simulate an agent doing it.
+// `mcp` = listed in Stripe MCP's supported methods for stripe_api_write (docs.stripe.com/mcp). MCP also has
+// separate Treasury tools (convert_currency, send_money, transfer_money); those aren't counted here.
 export const ACTIONS = {
   refund: {
     label: 'refunds a customer', short: 'Refund', docs: 'Refund is created',
@@ -30,7 +31,7 @@ export const ACTIONS = {
     request: 'POST /v1/subscriptions', money: 'charge', byDefault: false, mcp: true,
   },
   charge: {
-    label: 'charges a card', short: 'Charge', docs: 'Payment intent is created',
+    label: 'takes a payment', short: 'Charge', docs: 'Payment intent is created',
     request: 'POST /v1/payment_intents', money: 'charge', byDefault: false, mcp: false,
   },
   credit: {
@@ -59,15 +60,15 @@ export const ACTIONS = {
   },
   bank: {
     label: 'changes the bank account', short: 'Bank account', docs: 'Bank account is added, updated or deleted',
-    request: 'Dashboard', money: 'none', byDefault: false, mcp: false, people: true,
+    request: 'not simulated', money: 'none', byDefault: false, mcp: false, notSimulated: true,
   },
   admin: {
     label: 'invites an admin', short: 'Invite admin', docs: 'Admin is invited to account',
-    request: 'Dashboard', money: 'none', byDefault: false, mcp: false, people: true,
+    request: 'not simulated', money: 'none', byDefault: false, mcp: false, notSimulated: true,
   },
   ruleChange: {
     label: 'changes an approval rule', short: 'Rule change', docs: 'Approval rule is created, updated, or deleted',
-    request: 'Dashboard', money: 'none', byDefault: false, mcp: false, people: true,
+    request: 'not simulated', money: 'none', byDefault: false, mcp: false, notSimulated: true,
   },
 };
 
@@ -85,20 +86,32 @@ export function stripeDefaults() {
   return rules;
 }
 
+// The page's one amount slider becomes an amount condition on every rule for an action that moves money.
+export function applyOver(rules, over) {
+  const out = {};
+  for (const [kind, rule] of Object.entries(rules)) {
+    out[kind] = over > 0 && ACTIONS[kind].money !== 'none' ? { ...rule, over } : rule;
+  }
+  return out;
+}
+
 export function controlFor(rules, kind) {
   return rules[kind]?.control ?? 'go';
 }
 
 // Decide what Stripe does with one agent request.
 // history: earlier requests [{ kind, at }] (at = minutes), used by the rate limit condition.
-// Returns { outcome: 'through'|'ask'|'blocked', why }.
+// Returns { outcome: 'through'|'ask'|'blocked'|'unknown', why }.
+// Where the docs are silent this page chooses: a rate limit counts earlier requests for the same action
+// in a sliding window, including ones that were blocked or are waiting.
 export function evaluate(rules, request, history = []) {
   const rule = rules[request.kind];
   if (!rule || rule.control === 'go') return { outcome: 'through', why: 'No rule covers this action.' };
 
   const checks = [];
   if (typeof rule.over === 'number') {
-    const amount = request.amount ?? 0;
+    if (request.amount == null) return { outcome: 'unknown', why: 'No amount given, so the amount condition can\'t be checked.' };
+    const amount = request.amount;
     checks.push({ hit: amount > rule.over, text: `amount $${fmt(amount)} ${amount > rule.over ? 'is over' : 'is not over'} $${fmt(rule.over)}` });
   }
   if (rule.rate) {

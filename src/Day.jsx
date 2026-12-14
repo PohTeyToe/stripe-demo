@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ACTIONS, runAll, stripeDefaults } from './rules.js';
+import { applyOver, runAll, stripeDefaults } from './rules.js';
 import { DAY, SHOP, money, summarize } from './story.js';
 import { ActionIcon } from './art.jsx';
 import { WORD } from './Switches.jsx';
@@ -33,19 +33,21 @@ export default function Day({ effective, rules, setRules, over, setOver }) {
   const total = summarize(results);
   const unchecked = useCountUp(s.unchecked, reduced);
   const active = PRESETS.find((p) => p.over === over && same(p.rules(), rules))?.id;
+  const presets = useMemo(() => PRESETS.map((p) => ({ ...p, stats: summarize(runAll(applyOver(p.rules(), p.over), DAY)) })), []);
 
   return (
     <section className="block day" id="day" ref={ref} aria-labelledby="day-h">
       <div className="block-head">
         <h2 id="day-h">One day at {SHOP.name}</h2>
-        <p>Twelve messages, one agent, your rules. Three times the agent gets it wrong.</p>
+        <p>Twelve made-up messages, one agent, your rules. Three times the agent gets it wrong. More friction catches more mistakes and buzzes the owner more often.</p>
       </div>
 
       <div className="presets" role="group" aria-label="Rule presets">
-        {PRESETS.map((p) => (
+        {presets.map((p) => (
           <button key={p.id} type="button" className={`preset ${active === p.id ? 'on' : ''}`} aria-pressed={active === p.id}
-            onClick={() => { setRules(p.rules()); setOver(p.over); }}>
-            {p.label}
+            onClick={() => { setRules(p.rules()); setOver(p.over); setShown(DAY.length); setPlaying(false); }}>
+            <span>{p.label}</span>
+            <small>{p.stats.buzzes} {p.stats.buzzes === 1 ? 'buzz' : 'buzzes'} · {p.stats.mistakesThrough} of {p.stats.mistakes} mistakes through</small>
           </button>
         ))}
         <button type="button" className="ghost" onClick={() => { setShown(0); setPlaying(true); }}>Replay the day</button>
@@ -86,7 +88,7 @@ export default function Day({ effective, rules, setRules, over, setOver }) {
           </div>
           <div className="tally-card">
             <span className="big violet">{s.buzzes}</span>
-            <span>times your phone buzzed</span>
+            <span>{s.buzzes === 1 ? 'time' : 'times'} the owner's phone buzzed</span>
             <span className="buzzes" aria-hidden="true">{Array.from({ length: s.buzzes }).map((_, i) => <i key={i} />)}</span>
           </div>
           <div className={`tally-card ${s.mistakesThrough ? 'bad' : 'good'}`}>

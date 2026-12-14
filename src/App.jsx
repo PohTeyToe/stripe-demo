@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ACTIONS, stripeDefaults } from './rules.js';
+import { applyOver, stripeDefaults } from './rules.js';
 import Hero from './Hero.jsx';
 import Day from './Day.jsx';
 import TryIt from './TryIt.jsx';
@@ -12,25 +12,25 @@ import { Logo } from './art.jsx';
 // read and write it. `over` is the amount condition, applied to every rule on a money action.
 export default function App() {
   const [rules, setRules] = useState(stripeDefaults);
-  const [over, setOver] = useState(0);
+  const [over, setOverRaw] = useState(0);
+  const [touched, setTouched] = useState(0); // bumps on every rule change; the hero stops its loop
 
-  const effective = useMemo(() => {
-    const out = {};
-    for (const [kind, rule] of Object.entries(rules)) {
-      out[kind] = over > 0 && ACTIONS[kind].money !== 'none' ? { ...rule, over } : rule;
-    }
-    return out;
-  }, [rules, over]);
+  const effective = useMemo(() => applyOver(rules, over), [rules, over]);
 
-  const setControl = (kind, control) =>
+  const touch = () => setTouched((n) => n + 1);
+  const setOver = (v) => { setOverRaw(v); touch(); };
+  const setRulesAndTouch = (v) => { setRules(v); touch(); };
+  const setControl = (kind, control) => {
+    touch();
     setRules((r) => {
       const next = { ...r };
       if (control === 'go') delete next[kind];
       else next[kind] = { ...next[kind], control };
       return next;
     });
+  };
 
-  const shared = { rules, effective, setControl, setRules, over, setOver };
+  const shared = { rules, effective, setControl, setRules: setRulesAndTouch, over, setOver, touched };
 
   return (
     <>

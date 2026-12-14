@@ -19,7 +19,7 @@ export default function TryIt({ effective, rules, setControl }) {
   const [open, setOpen] = useState(false);
   const p = parseInstruction(text);
   const a = p?.kind ? ACTIONS[p.kind] : null;
-  const res = a && !a.people ? evaluate(effective, { kind: p.kind, amount: p.amount ?? 0 }) : null;
+  const res = a && !a.notSimulated ? evaluate(effective, { kind: p.kind, amount: p.amount ?? 0 }) : null;
   const what = a ? `${p.name ? p.name + ': ' : ''}${a.short}${p.amount != null ? ' · ' + money(p.amount) : ''}` : '';
 
   return (
@@ -47,20 +47,23 @@ export default function TryIt({ effective, rules, setControl }) {
           <div className="flow-step">
             <span className="flow-k">The agent sends</span>
             {a ? <span className="flow-v act"><ActionIcon kind={p.kind} size={18} /> {what}</span>
-              : <span className="flow-v">Not an action Stripe's rules cover. Try a refund, a plan, a charge or a payout.</span>}
+              : p.pause
+                ? <span className="flow-v">Pausing a plan is a subscription update, and Stripe's rule list doesn't include updates. No rule can stop it. The agent in the story misread this exact message.</span>
+                : <span className="flow-v">Not an action Stripe's rules cover. Try a refund, a plan, a charge or a payout.</span>}
           </div>
-          {a?.people && <>
+          {a?.notSimulated && <>
             <span className="flow-arrow" aria-hidden="true">→</span>
             <div className="flow-step">
               <span className="flow-k">Stripe</span>
-              <span className="flow-v">A person does this in the Dashboard. Stripe's docs don't show an agent key doing it.</span>
+              <span className="flow-v">Stripe's rules cover this, but this page doesn't simulate it.</span>
             </div>
           </>}
           {res && <>
             <span className="flow-arrow" aria-hidden="true">→</span>
             <div className={`flow-step verdict-box v-${res.outcome}`}>
               <div className="mini-gate"><GateArt state={res.outcome} /></div>
-              <span className="flow-v">{res.outcome === 'through' ? 'Goes straight through' : res.outcome === 'ask' ? 'Waits for your OK' : 'Blocked'}</span>
+              <span className="flow-v">{{ through: 'Goes straight through', ask: 'Waits for your OK', blocked: 'Blocked', unknown: 'Add an amount to decide' }[res.outcome]}</span>
+              <span className="why">{res.why}</span>
               <ControlButton kind={p.kind} rules={rules} setControl={setControl} compact />
             </div>
           </>}
@@ -77,9 +80,18 @@ export default function TryIt({ effective, rules, setControl }) {
               <dt>Request</dt><dd><code>{a.request}</code></dd>
               <dt>Stripe's rule action</dt><dd>"{a.docs}"</dd>
               <dt>Rule</dt><dd>{res.why}</dd>
-              <dt>Through Stripe MCP?</dt><dd>{a.mcp ? 'Yes, stripe_api_write lists this method.' : "No, it isn't in MCP's write list."}</dd>
+              <dt>In Stripe MCP's write list?</dt><dd>{a.mcp ? 'Yes, stripe_api_write lists this method.' : "No, stripe_api_write doesn't list it."}</dd>
               {a.byDefault && <><dt>Default</dt><dd>Stripe turns this rule on for agent keys.</dd></>}
               {a.agentOnly && <><dt>Note</dt><dd>Stripe offers this rule only for agent keys.</dd></>}
+              {res.outcome === 'ask' && <><dt>What the agent sees</dt><dd>
+                <ol className="agent-side">
+                  <li>Stripe answers with an <code>approval_required</code> error and opens an approval request.</li>
+                  <li>The agent can attach its reason: <code>POST /v2/core/approval_requests/:id/update</code> with <code>reason</code>.</li>
+                  <li>A reviewer approves or denies in the Dashboard or the mobile app. Approved, the action completes on its own.</li>
+                  <li>Events <code>v2.core.approval_request.approved</code> or <code>.rejected</code> follow. Unanswered, it expires after 14 days.</li>
+                </ol>
+              </dd></>}
+              {res.outcome === 'blocked' && <><dt>What the agent sees</dt><dd>Stripe rejects the request outright.</dd></>}
             </dl>
           )}
         </div>

@@ -29,6 +29,7 @@ export function summarize(results) {
     unchecked: charged.reduce((s, r) => s + r.amount, 0),
     buzzes: results.filter((r) => r.outcome === 'ask').length,
     blocked: results.filter((r) => r.outcome === 'blocked').length,
+    wrongCharged: mistakes.filter((r) => (r.outcome === 'through' || r.outcome === 'approved') && (r.kind === 'charge' || r.kind === 'subCreate')).reduce((s, r) => s + r.amount, 0),
     mistakes: mistakes.length,
     mistakesThrough: mistakes.filter((r) => r.outcome === 'through').length,
   };

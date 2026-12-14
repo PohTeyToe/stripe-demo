@@ -22,6 +22,10 @@ test('amount condition fires only above the threshold', () => {
   assert.equal(evaluate(rules, { kind: 'charge', amount: 50.01 }).outcome, 'ask');
 });
 
+test('missing amount under an amount condition is unknown, not through', () => {
+  assert.equal(evaluate({ charge: { control: 'ask', over: 50 } }, { kind: 'charge' }).outcome, 'unknown');
+});
+
 test('rate limit counts requests in the window, this one included', () => {
   const rules = { subCreate: { control: 'block', rate: { max: 2, minutes: 10 } } };
   const reqs = [0, 1, 2, 3].map((at) => ({ kind: 'subCreate', amount: 240, at }));
@@ -61,6 +65,9 @@ test('parser maps everyday words to the right action', () => {
     'Pay the farm co-op $1200': ['outboundPayment', 1200, undefined],
     'turn off the refund rule': ['ruleChange', undefined, undefined],
     'convert 500 USD to EUR': ['fx', 500, undefined],
+    'Refund Ana $1,250': ['refund', 1250, 'Ana'],
+    'Pay the farm co-op $1,200 for the December lot': ['outboundPayment', 1200, undefined],
+    'Charge Sam $24.50': ['charge', 24.5, 'Sam'],
   };
   for (const [text, [kind, amount, name]] of Object.entries(cases)) {
     const p = parseInstruction(text);
@@ -69,4 +76,8 @@ test('parser maps everyday words to the right action', () => {
     if (name) assert.equal(p.name, name, text);
   }
   assert.equal(parseInstruction('make me a sandwich').kind, null);
+  assert.notEqual(parseInstruction('Pay the farm co-op $1,200 for the December lot').name, 'December');
+  const pause = parseInstruction('Can I pause my beans for a month?');
+  assert.equal(pause.kind, null);
+  assert.equal(pause.pause, true);
 });

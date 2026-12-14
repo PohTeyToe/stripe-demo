@@ -16,8 +16,9 @@ export default function Footer() {
         <div>
           <h3>What's made up</h3>
           <p>
-            Two Birds Coffee, its customers, the prices and the agent's three mistakes. Stripe's default rules may also carry
-            conditions the docs don't show; here they fire on every request.
+            Two Birds Coffee, its customers, the prices and the agent's three mistakes. The page assumes saved cards and
+            payments that succeed. Where the docs are silent it picks: default rules fire on every request, and a rate limit
+            counts earlier requests for the same action, blocked ones included.
           </p>
         </div>
         <div>
