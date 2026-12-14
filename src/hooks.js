@@ -30,7 +30,8 @@ export function useCountUp(target, reduced, ms = 600) {
   const [value, setValue] = useState(target);
   const from = useRef(target);
   useEffect(() => {
-    if (reduced) { setValue(target); from.current = target; return; }
+    // Counting down looks like money coming back, so a drop jumps straight to the new value.
+    if (reduced || target < from.current) { setValue(target); from.current = target; return; }
     const start = performance.now();
     const a = from.current;
     let raf;

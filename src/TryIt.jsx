@@ -19,7 +19,7 @@ export default function TryIt({ effective, rules, setControl }) {
   const [open, setOpen] = useState(false);
   const p = parseInstruction(text);
   const a = p?.kind ? ACTIONS[p.kind] : null;
-  const res = a && !a.notSimulated ? evaluate(effective, { kind: p.kind, amount: p.amount ?? 0 }) : null;
+  const res = a && !a.notSimulated ? evaluate(effective, { kind: p.kind, amount: p.amount }) : null;
   const what = a ? `${p.name ? p.name + ': ' : ''}${a.short}${p.amount != null ? ' · ' + money(p.amount) : ''}` : '';
 
   return (
@@ -63,7 +63,7 @@ export default function TryIt({ effective, rules, setControl }) {
             <div className={`flow-step verdict-box v-${res.outcome}`}>
               <div className="mini-gate"><GateArt state={res.outcome} /></div>
               <span className="flow-v">{{ through: 'Goes straight through', ask: 'Waits for your OK', blocked: 'Blocked', unknown: 'Add an amount to decide' }[res.outcome]}</span>
-              <span className="why">{res.why}</span>
+              <span className="why">{res.outcome === 'unknown' && p.kind === 'refund' ? 'No amount means Stripe refunds the whole charge. Add the amount to check it against your rule.' : res.why}</span>
               <ControlButton kind={p.kind} rules={rules} setControl={setControl} compact />
             </div>
           </>}

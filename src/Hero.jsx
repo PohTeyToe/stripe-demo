@@ -51,7 +51,7 @@ export default function Hero({ effective, rules, setControl, over, setOver, touc
   useEffect(() => { if (reduced) freeze(); }, [reduced]);
   const firstTouch = useRef(touched);
   useEffect(() => { if (touched !== firstTouch.current) freeze(); }, [touched]);
-  const decide = (i, how) => { setPlaying(false); setDecided((d) => ({ ...d, [i]: how })); };
+  const decide = (i, how) => { freeze(); setDecided((d) => ({ ...d, [i]: how })); };
 
   // Where the moving card sits: measured from the stations so it works at any width.
   const scene = useRef(null);
@@ -84,7 +84,9 @@ export default function Hero({ effective, rules, setControl, over, setOver, touc
 
   const shown = results.slice(0, done);
   const ownerItems = shown.map((r, i) => ({ ...r, i })).filter((r) => r.outcome !== 'through');
-  const customerItems = shown.map((r, i) => ({ ...r, i })).filter((r) => r.outcome === 'through' || decided[r.i] === 'approved');
+  // Mistakes stay on top so the wrong charge never scrolls out of sight.
+  const customerItems = shown.map((r, i) => ({ ...r, i })).filter((r) => r.outcome === 'through' || decided[r.i] === 'approved')
+    .sort((a, b) => Number(Boolean(b.mistake)) - Number(Boolean(a.mistake)));
   const sum = summarize(shown.map((r, i) => (decided[i] === 'approved' ? { ...r, outcome: 'approved' } : r)));
   const asked = shown.filter((r) => r.outcome === 'ask').length;
   const wrong = useCountUp(sum.wrongCharged, reduced);
@@ -119,7 +121,7 @@ export default function Hero({ effective, rules, setControl, over, setOver, touc
             <span className="tag">Owner's phone</span>
             <div className="screen" ref={anchors.owner} aria-live="polite">
               {ownerItems.length === 0 && <p className="empty">Nothing to approve</p>}
-              {ownerItems.slice(-2).map((r) => (
+              {ownerItems.map((r) => (
                 <div key={r.i} className={`note ${r.outcome}`}>
                   <b>{r.outcome === 'blocked' ? 'Blocked' : 'Approve?'}</b> {r.does}
                   {r.outcome === 'ask' && <span className="reason">Agent's reason: {r.who} said "{r.says}"</span>}
@@ -138,7 +140,7 @@ export default function Hero({ effective, rules, setControl, over, setOver, touc
             <span className="tag">Customer's phone</span>
             <div className="screen" ref={anchors.customer} aria-live="polite">
               {customerItems.length === 0 && <p className="empty">No messages</p>}
-              {customerItems.slice(-2).map((r) => {
+              {customerItems.map((r) => {
                 const n = notice(r);
                 return (
                   <div key={r.i} className={`bank ${r.mistake ? 'wrong' : ''}`}>

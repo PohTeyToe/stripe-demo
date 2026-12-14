@@ -26,6 +26,10 @@ test('missing amount under an amount condition is unknown, not through', () => {
   assert.equal(evaluate({ charge: { control: 'ask', over: 50 } }, { kind: 'charge' }).outcome, 'unknown');
 });
 
+test('amounts in reasons use thousands separators', () => {
+  assert.match(evaluate({ refund: { control: 'ask', over: 50 } }, { kind: 'refund', amount: 1250.5 }).why, /\$1,250\.50/);
+});
+
 test('rate limit counts requests in the window, this one included', () => {
   const rules = { subCreate: { control: 'block', rate: { max: 2, minutes: 10 } } };
   const reqs = [0, 1, 2, 3].map((at) => ({ kind: 'subCreate', amount: 240, at }));

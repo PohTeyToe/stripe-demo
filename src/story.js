@@ -36,5 +36,5 @@ export function summarize(results) {
 }
 
 export function money(n) {
-  return '$' + n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  return '$' + n.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
 }

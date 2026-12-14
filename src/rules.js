@@ -143,5 +143,5 @@ export function runAll(rules, requests) {
 }
 
 export function fmt(n) {
-  return Number.isInteger(n) ? String(n) : n.toFixed(2);
+  return n.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
 }
