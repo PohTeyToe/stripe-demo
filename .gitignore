@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.vercel/
+.env*
+BRIEF.md
+REVIEW.md
+review/
+*.png
+!public/*.png
